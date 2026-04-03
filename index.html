@@ -1,0 +1,1036 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CryptoTax — Верифицированный налоговый расчёт</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@300;400;500;600&family=IBM+Plex+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+
+<style>
+:root {
+  --bg:       #050805;
+  --bg2:      #0a0f0a;
+  --bg3:      #0f160f;
+  --green:    #00ff41;
+  --green2:   #00c032;
+  --green3:   #005a17;
+  --dim:      #1a2e1a;
+  --muted:    #3a5a3a;
+  --text:     #b8d4b8;
+  --white:    #e8f4e8;
+  --red:      #ff4444;
+  --yellow:   #ffcc00;
+  --border:   rgba(0,255,65,0.12);
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'IBM Plex Mono', monospace;
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+
+/* Scanlines effect */
+body::after {
+  content: '';
+  position: fixed; inset: 0; z-index: 9999;
+  background: repeating-linear-gradient(
+    0deg,
+    transparent,
+    transparent 2px,
+    rgba(0,0,0,0.03) 2px,
+    rgba(0,0,0,0.03) 4px
+  );
+  pointer-events: none;
+}
+
+/* Grid background */
+body::before {
+  content: '';
+  position: fixed; inset: 0; z-index: 0;
+  background-image:
+    linear-gradient(rgba(0,255,65,0.03) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(0,255,65,0.03) 1px, transparent 1px);
+  background-size: 40px 40px;
+  pointer-events: none;
+}
+
+.container {
+  position: relative; z-index: 1;
+  max-width: 1300px;
+  margin: 0 auto;
+  padding: 0 24px;
+}
+
+/* ── Header ──────────────────────────────── */
+header {
+  border-bottom: 1px solid var(--border);
+  padding: 16px 0;
+  position: sticky; top: 0;
+  background: rgba(5,8,5,0.95);
+  backdrop-filter: blur(10px);
+  z-index: 100;
+}
+
+.header-inner {
+  display: flex;
+  align-items: center;
+  gap: 32px;
+}
+
+.logo {
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--green);
+  letter-spacing: 0.08em;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.logo-icon {
+  width: 28px; height: 28px;
+  border: 1px solid var(--green);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 14px;
+  animation: blink 3s ease-in-out infinite;
+}
+@keyframes blink {
+  0%, 90%, 100% { opacity: 1; }
+  95% { opacity: 0.3; }
+}
+
+.ticker-bar {
+  display: flex;
+  gap: 24px;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.ticker-item { display: flex; gap: 6px; }
+.ticker-item .val { color: var(--green2); }
+.ticker-item .val.neg { color: var(--red); }
+
+.status-bar {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.dot { width: 6px; height: 6px; border-radius: 50%; background: var(--muted); }
+.dot.online { background: var(--green); box-shadow: 0 0 6px var(--green); animation: pulse 2s infinite; }
+@keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.5} }
+
+/* ── Main layout ─────────────────────────── */
+.main-grid {
+  display: grid;
+  grid-template-columns: 380px 1fr;
+  gap: 0;
+  min-height: calc(100vh - 57px);
+}
+
+/* ── Left panel ──────────────────────────── */
+.left-panel {
+  border-right: 1px solid var(--border);
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.panel-title {
+  font-size: 10px;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--green);
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 8px;
+  margin-bottom: 4px;
+}
+
+/* Country selector */
+.country-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+
+.country-btn {
+  background: var(--bg2);
+  border: 1px solid var(--border);
+  color: var(--text);
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 12px;
+  padding: 8px 12px;
+  cursor: pointer;
+  transition: all 0.2s;
+  text-align: left;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.country-btn:hover { border-color: var(--green3); background: var(--dim); }
+.country-btn.active {
+  border-color: var(--green);
+  background: var(--dim);
+  color: var(--green);
+}
+
+/* Transaction input */
+.tx-input-section {}
+
+textarea.tx-input {
+  width: 100%;
+  height: 160px;
+  background: var(--bg2);
+  border: 1px solid var(--border);
+  color: var(--green);
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 11px;
+  padding: 12px;
+  resize: vertical;
+  outline: none;
+  line-height: 1.6;
+  transition: border-color 0.2s;
+}
+textarea.tx-input::placeholder { color: var(--muted); }
+textarea.tx-input:focus { border-color: var(--green3); }
+
+.input-hint {
+  font-size: 10px;
+  color: var(--muted);
+  margin-top: 6px;
+  line-height: 1.5;
+}
+
+/* CSV upload */
+.csv-zone {
+  border: 1px dashed var(--border);
+  padding: 16px;
+  text-align: center;
+  cursor: pointer;
+  transition: all 0.2s;
+  font-size: 11px;
+  color: var(--muted);
+}
+.csv-zone:hover { border-color: var(--green3); color: var(--text); }
+.csv-zone.drag { border-color: var(--green); color: var(--green); }
+
+/* Quick examples */
+.example-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.example-btn {
+  background: none;
+  border: none;
+  color: var(--muted);
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 11px;
+  cursor: pointer;
+  text-align: left;
+  padding: 4px 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  transition: color 0.2s;
+}
+.example-btn:hover { color: var(--green2); }
+.example-btn::before { content: '>'; color: var(--green3); }
+
+/* Analyze button */
+.analyze-btn {
+  width: 100%;
+  background: var(--green3);
+  border: 1px solid var(--green2);
+  color: var(--green);
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  padding: 14px;
+  cursor: pointer;
+  text-transform: uppercase;
+  transition: all 0.2s;
+  position: relative;
+  overflow: hidden;
+}
+
+.analyze-btn::before {
+  content: '';
+  position: absolute; top: 0; left: -100%;
+  width: 100%; height: 100%;
+  background: linear-gradient(90deg, transparent, rgba(0,255,65,0.1), transparent);
+  transition: left 0.4s;
+}
+.analyze-btn:hover::before { left: 100%; }
+.analyze-btn:hover { background: var(--green3); box-shadow: 0 0 20px rgba(0,255,65,0.15); }
+.analyze-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+/* ── Right panel ─────────────────────────── */
+.right-panel {
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+/* Loading */
+.loading-screen {
+  display: none;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 60px 0;
+  gap: 16px;
+}
+.loading-screen.visible { display: flex; }
+
+.loading-text {
+  font-size: 12px;
+  color: var(--green2);
+  letter-spacing: 0.1em;
+}
+
+.progress-bar {
+  width: 300px;
+  height: 2px;
+  background: var(--dim);
+  overflow: hidden;
+}
+.progress-fill {
+  height: 100%;
+  background: var(--green);
+  width: 0%;
+  animation: progress 3s ease-out forwards;
+}
+@keyframes progress {
+  0% { width: 0%; }
+  30% { width: 40%; }
+  60% { width: 70%; }
+  90% { width: 90%; }
+}
+
+.terminal-log {
+  font-size: 11px;
+  color: var(--muted);
+  text-align: center;
+}
+
+/* Empty state */
+.empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 80px 0;
+  gap: 12px;
+  color: var(--muted);
+}
+
+.empty-icon {
+  font-size: 48px;
+  opacity: 0.3;
+  filter: grayscale(1);
+}
+
+.empty-text { font-size: 13px; letter-spacing: 0.1em; }
+.empty-sub { font-size: 11px; opacity: 0.6; }
+
+/* Results */
+.results { display: none; flex-direction: column; gap: 20px; }
+.results.visible { display: flex; animation: fadeIn 0.4s ease; }
+@keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; } }
+
+/* Summary cards */
+.summary-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 12px;
+}
+
+.summary-card {
+  background: var(--bg2);
+  border: 1px solid var(--border);
+  padding: 16px;
+  position: relative;
+  overflow: hidden;
+}
+
+.summary-card::after {
+  content: '';
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  height: 2px;
+  background: var(--green3);
+}
+
+.summary-card.highlight::after { background: var(--green); }
+.summary-card.danger::after { background: var(--red); }
+.summary-card.warning::after { background: var(--yellow); }
+
+.card-label {
+  font-size: 10px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin-bottom: 8px;
+}
+
+.card-value {
+  font-size: 22px;
+  font-weight: 500;
+  color: var(--white);
+  line-height: 1.2;
+}
+.card-value.green { color: var(--green); }
+.card-value.red { color: var(--red); }
+.card-value.yellow { color: var(--yellow); }
+
+.card-sub {
+  font-size: 10px;
+  color: var(--muted);
+  margin-top: 4px;
+}
+
+/* Transaction table */
+.table-wrapper {
+  background: var(--bg2);
+  border: 1px solid var(--border);
+  overflow-x: auto;
+}
+
+.table-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--border);
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 11px;
+}
+
+th {
+  padding: 10px 12px;
+  text-align: left;
+  font-size: 10px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted);
+  border-bottom: 1px solid var(--border);
+  white-space: nowrap;
+}
+
+td {
+  padding: 10px 12px;
+  border-bottom: 1px solid rgba(0,255,65,0.04);
+  color: var(--text);
+  white-space: nowrap;
+}
+
+tr:hover td { background: rgba(0,255,65,0.02); }
+
+.badge {
+  display: inline-block;
+  padding: 2px 8px;
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  border-radius: 2px;
+}
+.badge-buy { background: rgba(0,192,50,0.15); color: var(--green2); border: 1px solid var(--green3); }
+.badge-sell { background: rgba(255,68,68,0.12); color: #ff8888; border: 1px solid rgba(255,68,68,0.3); }
+.badge-swap { background: rgba(255,204,0,0.12); color: var(--yellow); border: 1px solid rgba(255,204,0,0.3); }
+
+.profit { color: var(--green2); }
+.loss { color: var(--red); }
+
+/* Tax report */
+.report-box {
+  background: var(--bg2);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--green);
+  padding: 20px 24px;
+}
+
+.report-title {
+  font-size: 10px;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--green);
+  margin-bottom: 16px;
+}
+
+.report-text {
+  font-family: 'IBM Plex Sans', sans-serif;
+  font-size: 14px;
+  line-height: 1.8;
+  color: var(--text);
+  white-space: pre-line;
+}
+
+/* Recommendations */
+.recs-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.rec-item {
+  background: var(--bg2);
+  border: 1px solid var(--border);
+  padding: 14px 16px;
+  font-family: 'IBM Plex Sans', sans-serif;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--text);
+  display: flex;
+  gap: 10px;
+}
+
+.rec-num {
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 10px;
+  color: var(--green3);
+  min-width: 20px;
+  padding-top: 2px;
+}
+
+/* Warning */
+.warning-box {
+  background: rgba(255,204,0,0.05);
+  border: 1px solid rgba(255,204,0,0.2);
+  padding: 12px 16px;
+  font-size: 12px;
+  color: var(--yellow);
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+}
+
+/* Verified footer */
+.verified-bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+  background: var(--bg2);
+  border: 1px solid var(--border);
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  color: var(--muted);
+}
+
+.verified-icon { color: var(--green); font-size: 12px; }
+.hash { font-size: 9px; opacity: 0.5; overflow: hidden; text-overflow: ellipsis; max-width: 300px; }
+
+/* Declaration btn */
+.decl-btn {
+  background: none;
+  border: 1px solid var(--green3);
+  color: var(--green2);
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 11px;
+  padding: 8px 16px;
+  cursor: pointer;
+  letter-spacing: 0.1em;
+  transition: all 0.2s;
+}
+.decl-btn:hover { border-color: var(--green); background: var(--dim); }
+
+/* Declaration modal */
+.modal-overlay {
+  display: none;
+  position: fixed; inset: 0; z-index: 200;
+  background: rgba(0,0,0,0.85);
+  align-items: center;
+  justify-content: center;
+}
+.modal-overlay.visible { display: flex; }
+
+.modal {
+  background: var(--bg2);
+  border: 1px solid var(--green3);
+  width: 700px;
+  max-height: 80vh;
+  overflow-y: auto;
+  padding: 28px;
+}
+
+.modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 20px;
+}
+
+.modal-close {
+  background: none;
+  border: none;
+  color: var(--muted);
+  font-size: 18px;
+  cursor: pointer;
+}
+.modal-close:hover { color: var(--text); }
+
+.modal-text {
+  font-family: 'IBM Plex Sans', sans-serif;
+  font-size: 14px;
+  line-height: 1.8;
+  color: var(--text);
+  white-space: pre-line;
+}
+
+/* Responsive */
+@media (max-width: 1000px) {
+  .main-grid { grid-template-columns: 1fr; }
+  .summary-grid { grid-template-columns: 1fr 1fr; }
+  .recs-grid { grid-template-columns: 1fr; }
+}
+</style>
+</head>
+<body>
+
+<!-- Header -->
+<header>
+  <div class="container">
+    <div class="header-inner">
+      <div class="logo">
+        <div class="logo-icon">₿</div>
+        CRYPTOTAX_AI
+      </div>
+      <div class="ticker-bar" id="tickerBar">
+        <div class="ticker-item">BTC <span class="val" id="btcPrice">—</span></div>
+        <div class="ticker-item">ETH <span class="val" id="ethPrice">—</span></div>
+        <div class="ticker-item">OpenGradient <span class="val">TEE ✓</span></div>
+      </div>
+      <div class="status-bar">
+        <div class="dot" id="statusDot"></div>
+        <span id="statusText">init...</span>
+      </div>
+    </div>
+  </div>
+</header>
+
+<div class="container">
+<div class="main-grid">
+
+<!-- ── Left Panel ──────────────────────── -->
+<div class="left-panel">
+
+  <div>
+    <div class="panel-title">Юрисдикция</div>
+    <div class="country-grid">
+      <button class="country-btn active" onclick="setCountry('RU', this)">🇷🇺 Россия</button>
+      <button class="country-btn" onclick="setCountry('US', this)">🇺🇸 США</button>
+      <button class="country-btn" onclick="setCountry('EU', this)">🇪🇺 ЕС</button>
+      <button class="country-btn" onclick="setCountry('UA', this)">🇺🇦 Украина</button>
+    </div>
+  </div>
+
+  <div class="tx-input-section">
+    <div class="panel-title">Транзакции (JSON)</div>
+    <textarea class="tx-input" id="txInput" placeholder='[
+  {
+    "date": "2024-01-15",
+    "type": "buy",
+    "asset": "BTC",
+    "amount": 0.5,
+    "price_usd": 42000,
+    "fee_usd": 21
+  },
+  {
+    "date": "2024-06-20",
+    "type": "sell",
+    "asset": "BTC",
+    "amount": 0.5,
+    "price_usd": 65000,
+    "fee_usd": 32
+  }
+]'></textarea>
+    <div class="input-hint">Или загрузите CSV файл из Binance / Bybit / Coinbase</div>
+  </div>
+
+  <div>
+    <div class="panel-title">CSV файл</div>
+    <div class="csv-zone" id="csvZone"
+         onclick="document.getElementById('csvFile').click()"
+         ondragover="event.preventDefault();this.classList.add('drag')"
+         ondragleave="this.classList.remove('drag')"
+         ondrop="handleDrop(event)">
+      📂 Перетащите CSV или кликните
+    </div>
+    <input type="file" id="csvFile" accept=".csv" style="display:none" onchange="handleFile(event)">
+  </div>
+
+  <div>
+    <div class="panel-title">Примеры</div>
+    <div class="example-list">
+      <button class="example-btn" onclick="loadExample('simple')">Простая покупка/продажа BTC</button>
+      <button class="example-btn" onclick="loadExample('defi')">DeFi свопы и фарминг</button>
+      <button class="example-btn" onclick="loadExample('complex')">Сложный портфель (5 монет)</button>
+    </div>
+  </div>
+
+  <button class="analyze-btn" id="analyzeBtn" onclick="analyze()">
+    ▶ РАССЧИТАТЬ НАЛОГИ
+  </button>
+
+</div>
+
+<!-- ── Right Panel ─────────────────────── -->
+<div class="right-panel">
+
+  <!-- Loading -->
+  <div class="loading-screen" id="loadingScreen">
+    <div class="loading-text">ANALYZING TRANSACTIONS...</div>
+    <div class="progress-bar"><div class="progress-fill" id="progressFill"></div></div>
+    <div class="terminal-log" id="terminalLog">Connecting to OpenGradient TEE node...</div>
+  </div>
+
+  <!-- Empty state -->
+  <div class="empty-state" id="emptyState">
+    <div class="empty-icon">⬡</div>
+    <div class="empty-text">AWAITING INPUT</div>
+    <div class="empty-sub">Добавьте транзакции и нажмите "Рассчитать налоги"</div>
+  </div>
+
+  <!-- Results -->
+  <div class="results" id="results">
+
+    <!-- Summary -->
+    <div class="summary-grid" id="summaryGrid"></div>
+
+    <!-- Transactions table -->
+    <div class="table-wrapper">
+      <div class="table-header">
+        <div class="panel-title" style="margin:0">Детали транзакций</div>
+        <button class="decl-btn" onclick="generateDeclaration()">📄 Сгенерировать декларацию</button>
+      </div>
+      <table>
+        <thead>
+          <tr>
+            <th>Дата</th>
+            <th>Тип</th>
+            <th>Актив</th>
+            <th>Кол-во</th>
+            <th>Цена</th>
+            <th>Себест.</th>
+            <th>P/L</th>
+            <th>Налог</th>
+            <th>Примечание</th>
+          </tr>
+        </thead>
+        <tbody id="txTable"></tbody>
+      </table>
+    </div>
+
+    <!-- Warnings -->
+    <div id="warningsBox"></div>
+
+    <!-- AI Report -->
+    <div class="report-box">
+      <div class="report-title">── Налоговый анализ AI-психолога</div>
+      <div class="report-text" id="reportText"></div>
+    </div>
+
+    <!-- Recommendations -->
+    <div>
+      <div class="panel-title">Рекомендации</div>
+      <div class="recs-grid" id="recsGrid"></div>
+    </div>
+
+    <!-- Verified bar -->
+    <div class="verified-bar">
+      <span class="verified-icon">✓</span>
+      ВЕРИФИЦИРОВАНО ЧЕРЕЗ OPENGRADIENT TEE ·
+      МЕТОД: <span id="methodology">—</span> ·
+      ДЕДЛАЙН: <span id="deadline">—</span>
+      <span class="hash" id="txHash"></span>
+    </div>
+
+  </div>
+</div>
+
+</div>
+</div>
+
+<!-- Declaration Modal -->
+<div class="modal-overlay" id="modal">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="panel-title" style="margin:0">📄 Налоговая декларация</div>
+      <button class="modal-close" onclick="closeModal()">✕</button>
+    </div>
+    <div class="modal-text" id="modalText">Генерация...</div>
+  </div>
+</div>
+
+<script>
+const API = 'http://localhost:5000';
+let currentCountry = 'RU';
+let lastAnalysis = null;
+
+// ── Init ─────────────────────────────────
+checkHealth();
+setInterval(checkHealth, 30000);
+
+async function checkHealth() {
+  try {
+    const r = await fetch(`${API}/api/health`);
+    const d = await r.json();
+    document.getElementById('statusDot').classList.toggle('online', d.status === 'ok');
+    document.getElementById('statusText').textContent = d.llm ? 'TEE ONLINE' : 'NO KEY';
+  } catch { document.getElementById('statusText').textContent = 'OFFLINE'; }
+}
+
+// ── Country ──────────────────────────────
+function setCountry(code, btn) {
+  currentCountry = code;
+  document.querySelectorAll('.country-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+}
+
+// ── Examples ─────────────────────────────
+const EXAMPLES = {
+  simple: [
+    {"date":"2024-01-10","type":"buy","asset":"BTC","amount":0.5,"price_usd":43000,"fee_usd":21},
+    {"date":"2024-03-15","type":"buy","asset":"BTC","amount":0.3,"price_usd":67000,"fee_usd":20},
+    {"date":"2024-07-20","type":"sell","asset":"BTC","amount":0.5,"price_usd":65000,"fee_usd":32},
+    {"date":"2024-11-01","type":"sell","asset":"BTC","amount":0.3,"price_usd":71000,"fee_usd":21}
+  ],
+  defi: [
+    {"date":"2024-02-01","type":"buy","asset":"ETH","amount":2,"price_usd":2400,"fee_usd":15},
+    {"date":"2024-04-10","type":"swap","asset":"ETH","amount":1,"price_usd":3100,"received_asset":"USDC","received_amount":3100,"fee_usd":25},
+    {"date":"2024-06-15","type":"buy","asset":"SOL","amount":10,"price_usd":140,"fee_usd":5},
+    {"date":"2024-09-20","type":"sell","asset":"SOL","amount":10,"price_usd":165,"fee_usd":5},
+    {"date":"2024-10-01","type":"sell","asset":"ETH","amount":1,"price_usd":2500,"fee_usd":12}
+  ],
+  complex: [
+    {"date":"2024-01-05","type":"buy","asset":"BTC","amount":0.1,"price_usd":44000,"fee_usd":10},
+    {"date":"2024-02-10","type":"buy","asset":"ETH","amount":3,"price_usd":2200,"fee_usd":18},
+    {"date":"2024-03-20","type":"buy","asset":"BNB","amount":5,"price_usd":380,"fee_usd":8},
+    {"date":"2024-05-15","type":"sell","asset":"BTC","amount":0.1,"price_usd":62000,"fee_usd":12},
+    {"date":"2024-06-30","type":"sell","asset":"ETH","amount":2,"price_usd":3400,"fee_usd":20},
+    {"date":"2024-08-10","type":"swap","asset":"BNB","amount":3,"price_usd":550,"received_asset":"USDT","received_amount":1650,"fee_usd":6},
+    {"date":"2024-10-20","type":"buy","asset":"SOL","amount":8,"price_usd":145,"fee_usd":4},
+    {"date":"2024-11-25","type":"sell","asset":"SOL","amount":8,"price_usd":220,"fee_usd":6},
+    {"date":"2024-12-10","type":"sell","asset":"ETH","amount":1,"price_usd":3900,"fee_usd":15}
+  ]
+};
+
+function loadExample(name) {
+  document.getElementById('txInput').value = JSON.stringify(EXAMPLES[name], null, 2);
+}
+
+// ── CSV ──────────────────────────────────
+function handleFile(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = ev => {
+    document.getElementById('csvZone').textContent = `✓ ${file.name}`;
+    document.getElementById('csvZone').classList.add('drag');
+    window._csvContent = ev.target.result;
+  };
+  reader.readAsText(file);
+}
+
+function handleDrop(e) {
+  e.preventDefault();
+  document.getElementById('csvZone').classList.remove('drag');
+  const file = e.dataTransfer.files[0];
+  if (file) {
+    const input = document.getElementById('csvFile');
+    const dt = new DataTransfer();
+    dt.items.add(file);
+    input.files = dt.files;
+    handleFile({ target: input });
+  }
+}
+
+// ── Analyze ──────────────────────────────
+async function analyze() {
+  const txText = document.getElementById('txInput').value.trim();
+  const csvContent = window._csvContent || '';
+
+  if (!txText && !csvContent) {
+    alert('Добавьте транзакции или загрузите CSV файл');
+    return;
+  }
+
+  let transactions = [];
+  if (txText) {
+    try { transactions = JSON.parse(txText); }
+    catch { alert('Неверный JSON формат'); return; }
+  }
+
+  // Show loading
+  document.getElementById('analyzeBtn').disabled = true;
+  document.getElementById('emptyState').style.display = 'none';
+  document.getElementById('results').classList.remove('visible');
+  document.getElementById('loadingScreen').classList.add('visible');
+
+  // Animate terminal log
+  const logs = [
+    'Connecting to OpenGradient TEE node...',
+    'Validating transaction data...',
+    'Calculating cost basis (FIFO)...',
+    'Computing tax liability...',
+    'Generating verified report...',
+  ];
+  let logIdx = 0;
+  const logInterval = setInterval(() => {
+    if (logIdx < logs.length) {
+      document.getElementById('terminalLog').textContent = logs[logIdx++];
+    }
+  }, 600);
+
+  // Reset progress bar
+  const pf = document.getElementById('progressFill');
+  pf.style.animation = 'none';
+  pf.offsetHeight;
+  pf.style.animation = 'progress 4s ease-out forwards';
+
+  try {
+    const resp = await fetch(`${API}/api/analyze`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ transactions, csv: csvContent, country: currentCountry })
+    });
+
+    if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+    const data = await resp.json();
+    lastAnalysis = data;
+    renderResults(data);
+
+  } catch (err) {
+    alert('Ошибка подключения к серверу: ' + err.message);
+  } finally {
+    clearInterval(logInterval);
+    document.getElementById('analyzeBtn').disabled = false;
+    document.getElementById('loadingScreen').classList.remove('visible');
+  }
+}
+
+// ── Render ────────────────────────────────
+function fmt(n, currency = '') {
+  if (n === undefined || n === null) return '—';
+  const abs = Math.abs(n);
+  const str = abs >= 1000
+    ? abs.toLocaleString('ru-RU', { maximumFractionDigits: 0 })
+    : abs.toFixed(2);
+  const sign = n < 0 ? '-' : '';
+  return `${sign}${str}${currency ? ' ' + currency : ''}`;
+}
+
+function renderResults(data) {
+  const s = data.summary || {};
+  const currency = s.currency || 'USD';
+
+  // Summary cards
+  const cards = [
+    { label: 'Общий доход', value: fmt(s.total_income, currency), cls: 'highlight', vcls: '' },
+    { label: 'Себестоимость', value: fmt(s.total_cost, currency), cls: '', vcls: '' },
+    { label: 'Прибыль / Убыток', value: fmt(s.total_profit, currency), cls: s.total_profit >= 0 ? 'highlight' : 'danger', vcls: s.total_profit >= 0 ? 'green' : 'red' },
+    { label: 'К уплате налогов', value: fmt(s.tax_amount, currency), cls: 'warning', vcls: 'yellow' },
+  ];
+
+  document.getElementById('summaryGrid').innerHTML = cards.map(c => `
+    <div class="summary-card ${c.cls}">
+      <div class="card-label">${c.label}</div>
+      <div class="card-value ${c.vcls}">${c.value}</div>
+      <div class="card-sub">Ставка: ${s.tax_rate ?? '—'}%</div>
+    </div>
+  `).join('');
+
+  // Transactions table
+  const txs = data.transactions_analysis || [];
+  document.getElementById('txTable').innerHTML = txs.map(tx => `
+    <tr>
+      <td>${tx.id || '—'}</td>
+      <td><span class="badge badge-${tx.type || 'buy'}">${tx.type || '—'}</span></td>
+      <td>${tx.asset || '—'}</td>
+      <td>${fmt(tx.amount)}</td>
+      <td>${fmt(tx.price)}</td>
+      <td>${fmt(tx.cost_basis)}</td>
+      <td class="${(tx.profit_loss || 0) >= 0 ? 'profit' : 'loss'}">${fmt(tx.profit_loss)}</td>
+      <td class="yellow">${fmt(tx.tax)}</td>
+      <td style="max-width:200px;overflow:hidden;text-overflow:ellipsis;color:var(--muted)">${tx.notes || ''}</td>
+    </tr>
+  `).join('') || '<tr><td colspan="9" style="text-align:center;color:var(--muted);padding:20px">Нет данных</td></tr>';
+
+  // Warnings
+  const warns = data.warnings || [];
+  document.getElementById('warningsBox').innerHTML = warns.map(w => `
+    <div class="warning-box">⚠ ${w}</div>
+  `).join('');
+
+  // Report
+  document.getElementById('reportText').textContent = data.tax_report || '—';
+
+  // Recommendations
+  const recs = data.recommendations || [];
+  document.getElementById('recsGrid').innerHTML = recs.map((r, i) => `
+    <div class="rec-item">
+      <span class="rec-num">0${i+1}</span>
+      <span>${r}</span>
+    </div>
+  `).join('');
+
+  // Verified bar
+  document.getElementById('methodology').textContent = data.methodology || '—';
+  document.getElementById('deadline').textContent = data.declaration_deadline || '—';
+  if (data.payment_hash) {
+    document.getElementById('txHash').textContent = `tx: ${data.payment_hash}`;
+  }
+
+  // Show results
+  document.getElementById('results').classList.add('visible');
+  document.getElementById('results').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+// ── Declaration ───────────────────────────
+async function generateDeclaration() {
+  if (!lastAnalysis) return;
+  document.getElementById('modal').classList.add('visible');
+  document.getElementById('modalText').textContent = 'Генерация декларации...';
+
+  try {
+    const resp = await fetch(`${API}/api/declaration`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ analysis: lastAnalysis, country: currentCountry })
+    });
+    const d = await resp.json();
+    document.getElementById('modalText').textContent = d.declaration || 'Ошибка генерации';
+  } catch {
+    document.getElementById('modalText').textContent = 'Ошибка подключения к серверу';
+  }
+}
+
+function closeModal() {
+  document.getElementById('modal').classList.remove('visible');
+}
+
+// Close modal on overlay click
+document.getElementById('modal').addEventListener('click', e => {
+  if (e.target === document.getElementById('modal')) closeModal();
+});
+</script>
+</body>
+</html>
